@@ -204,18 +204,4 @@ function setMood(mood) {
 
 function askAI() {
   const question = document
-    .getElementById("aiInput")
-    .value.trim();
-
-  const reply = document.getElementById("aiReply");
-
-  if (!question) {
-    reply.textContent = "Please enter a question first.";
-    return;
-  }
-
-  reply.textContent =
-    "SONORA AI interface is ready. Connect an AI service to enable real conversations.";
-
-  document.getElementById("aiInput").value = "";
-}
+    .getElementById("aiI
