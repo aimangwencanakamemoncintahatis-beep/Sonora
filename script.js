@@ -106,6 +106,7 @@ function renderOnlineTracks(tracks, container) {
 }
 
 // Load songs when Search opens
+
 async function loadOnlineSongs() {
   const container = document.getElementById("searchResults");
 
@@ -120,15 +121,20 @@ async function loadOnlineSongs() {
     renderOnlineTracks(onlineSongs, container);
 
   } catch (error) {
-    console.error(error);
+    console.error("SONORA API ERROR:", error);
 
     container.innerHTML = `
       <p class="empty">Unable to load music.</p>
+      <p class="empty" id="errorDetails"></p>
       <button class="primary-button"
         onclick="loadOnlineSongs()">Try again</button>
     `;
+
+    document.getElementById("errorDetails").textContent =
+      "Error: " + error.name + " — " + error.message;
   }
 }
+
 
 // Search online catalogue
 async function searchSongs() {
