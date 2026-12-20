@@ -1,0 +1,128 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#071426">
+  <title>SONORA — Your Music Universe</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#" onclick="showPage('home')">SONORA<span>.</span></a>
+  <button class="profile" aria-label="Profile">◉</button>
+</header>
+
+<main>
+  <section id="home" class="page active">
+    <p class="eyebrow">YOUR MUSIC UNIVERSE</p>
+    <h1>Feel every<br><span>frequency.</span></h1>
+    <p class="muted">Discover your sound. Enjoy your world.</p>
+
+    <div class="hero">
+      <div class="hero-copy">
+        <span class="tag">WELCOME TO SONORA</span>
+        <h2>Your sound.<br>Your universe.</h2>
+        <button onclick="showPage('library')">Explore music ↗</button>
+      </div>
+      <div class="hero-disc">♫</div>
+    </div>
+
+    <div class="section-heading">
+      <h2>Your library</h2>
+      <button class="text-button" onclick="showPage('library')">See all</button>
+    </div>
+    <div id="homeSongs" class="song-list">
+      <p class="empty">Your library is waiting for music.</p>
+    </div>
+
+    <div class="section-heading">
+      <h2>Made for your mood</h2>
+    </div>
+    <div class="mood-grid">
+      <button onclick="setMood('Chill')">☁️ Chill</button>
+      <button onclick="setMood('Focus')">🎧 Focus</button>
+      <button onclick="setMood('Energy')">⚡ Energy</button>
+      <button onclick="setMood('Night')">🌙 Night</button>
+    </div>
+    <p id="moodMessage" class="muted"></p>
+  </section>
+
+  <section id="search" class="page">
+    <p class="eyebrow">FIND YOUR SOUND</p>
+    <h1>Search<span>.</span></h1>
+    <input id="searchInput" class="search-input"
+      placeholder="Search your imported songs..."
+      oninput="searchSongs()">
+    <div id="searchResults" class="song-list">
+      <p class="empty">Import songs to search your collection.</p>
+    </div>
+  </section>
+
+  <section id="library" class="page">
+    <p class="eyebrow">YOUR COLLECTION</p>
+    <h1>Library<span>.</span></h1>
+    <p class="muted">Your music, all in one place.</p>
+    <button class="primary-button" onclick="document.getElementById('musicFiles').click()">＋ Import music</button>
+    <input id="musicFiles" type="file" accept="audio/*" multiple hidden>
+    <div class="section-heading">
+      <h2>Your songs</h2>
+      <span id="songCount" class="muted">0 songs</span>
+    </div>
+    <div id="librarySongs" class="song-list">
+      <p class="empty">No music added yet.</p>
+    </div>
+  </section>
+
+  <section id="player" class="page">
+    <p class="eyebrow center-text">NOW PLAYING</p>
+    <div class="record" id="record">
+      <div class="record-label">S<span>♫</span></div>
+    </div>
+    <div class="now-playing">
+      <h2 id="trackTitle">Choose a song</h2>
+      <p id="trackArtist">SONORA MUSIC</p>
+    </div>
+    <audio id="audio" preload="metadata"></audio>
+    <div class="progress-area">
+      <input id="progress" type="range" min="0" max="100" value="0">
+      <div class="time-row">
+        <span id="currentTime">0:00</span>
+        <span id="totalTime">0:00</span>
+      </div>
+    </div>
+    <div class="player-controls">
+      <button onclick="previousSong()" aria-label="Previous">⏮</button>
+      <button class="play-button" id="playButton" onclick="togglePlay()">▶</button>
+      <button onclick="nextSong()" aria-label="Next">⏭</button>
+    </div>
+    <p class="muted center-text">SONORA • YOUR MUSIC UNIVERSE</p>
+  </section>
+
+  <section id="ai" class="page">
+    <p class="eyebrow">YOUR PERSONAL MUSIC COMPANION</p>
+    <h1>SONORA <span>AI.</span></h1>
+    <div class="ai-card">
+      <div class="ai-icon">✦</div>
+      <h2>Music starts with a question.</h2>
+      <p class="muted">Ask about artists, genres, music theory or discover new ideas.</p>
+      <input id="aiInput" class="search-input" placeholder="Ask something about music...">
+      <button class="primary-button" onclick="askAI()">Send message</button>
+      <p id="aiReply" class="ai-reply">Your AI assistant demo is ready.</p>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-nav">
+  <button class="nav-item active" data-page="home" onclick="showPage('home')">⌂<small>Home</small></button>
+  <button class="nav-item" data-page="search" onclick="showPage('search')">⌕<small>Search</small></button>
+  <button class="nav-item" data-page="library" onclick="showPage('library')">♫<small>Library</small></button>
+  <button class="nav-item" data-page="player" onclick="showPage('player')">◉<small>Player</small></button>
+  <button class="nav-item" data-page="ai" onclick="showPage('ai')">✦<small>SONORA AI</small></button>
+</nav>
+
+<script src="script.js"></script>
+</body>
+</html>
