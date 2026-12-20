@@ -6,62 +6,66 @@ const record = document.getElementById("record");
 
 let songs = [];
 let onlineSongs = [];
-let currentSong = -1;
 let currentQueue = [];
+let currentSong = -1;
 let searchTimer;
-
-function showPage(page) {
-  document.querySelectorAll(".page").forEach(section => {
-    section.classList.remove("active");
-  });
-
-  document.getElementById(page).classList.add("active");
-
-  document.querySelectorAll(".nav-item").forEach(button => {
-    button.classList.toggle(
-      "active",
-      button.dataset.page === page
-    );
-  });
-
-  // Bila Search dibuka, terus paparkan lagu online
-  if (page === "search" && onlineSongs.length === 0) {
-    loadOnlineSongs();
-  }
-}
 
 async function getTracks(url) {
   const response = await fetch(url);
 
   if (!response.ok) {
-    throw new Error("Music service unavailable");
+    throw new Error("Server error: " + response.status);
   }
 
   const result = await response.json();
 
-  if (!result.ok || !Array.isArray(result.data)) {
-    throw new Error("Invalid music response");
+  if (result.ok !== true || !Array.isArray(result.data)) {
+    throw new Error("Invalid catalogue response");
   }
 
   return result.data;
 }
 
+// Get artist names safely
 function artistName(track) {
-  return (track.artists || [])
-    .map(item => item?.[1]?.name)
-    .filter(Boolean)
-    .join(", ") || "Independent Artist";
+  const artists = track.artists || [];
+  const names = [];
+
+  function collect(items) {
+    if (!Array.isArray(items)) return;
+
+    items.forEach(item => {
+      if (Array.isArray(item)) {
+        collect(item);
+      } else if (item && typeof item === "object") {
+        if (item.name) names.push(item.name);
+      }
+    });
+  }
+
+  collect(artists);
+
+  return [...new Set(names)].join(", ") || "Independent Artist";
 }
 
 function trackImage(track) {
   return track.thumbnails?.md ||
-         track.thumbnails?.sm || "";
+         track.thumbnails?.sm ||
+         track.thumbnails?.lg ||
+         "";
 }
 
+function escapeText(value) {
+  const el = document.createElement("span");
+  el.textContent = String(value || "");
+  return el.innerHTML;
+}
+
+// Display music
 function renderOnlineTracks(tracks, container) {
   if (!tracks.length) {
     container.innerHTML =
-      '<p class="empty">No tracks found. Try another search.</p>';
+      '<p class="empty">No matching songs found in this music catalogue.</p>';
     return;
   }
 
@@ -69,50 +73,44 @@ function renderOnlineTracks(tracks, container) {
     const image = trackImage(track);
 
     return `
-      <div class="song" data-online-index="${index}">
+      <div class="song">
         <div class="song-cover">
-          ${image
-            ? `<img src="${escapeText(image)}"
-                alt="" style="width:100%;height:100%;
-                object-fit:cover;border-radius:10px">`
-            : "♫"}
+          ${
+            image
+              ? `<img src="${escapeText(image)}"
+                   alt="Album cover"
+                   style="width:100%;height:100%;
+                   object-fit:cover;border-radius:10px">`
+              : "♫"
+          }
         </div>
 
         <div class="song-info">
-          <strong>${escapeText(track.title || "Unknown track")}</strong>
+          <strong>${escapeText(track.title || "Unknown song")}</strong>
           <p>${escapeText(artistName(track))}</p>
         </div>
 
         <button class="song-play"
-          data-play-index="${index}">▶</button>
+          data-track-index="${index}">▶</button>
       </div>
     `;
   }).join("");
 
-  container.querySelectorAll("[data-play-index]")
+  container.querySelectorAll("[data-track-index]")
     .forEach(button => {
       button.addEventListener("click", () => {
-        const track = tracks[Number(button.dataset.playIndex)];
-        playOnlineTrack(track, tracks);
-      });
-    });
-
-  container.querySelectorAll(".song[data-online-index]")
-    .forEach(row => {
-      row.addEventListener("click", event => {
-        if (event.target.closest("button")) return;
-
-        const track = tracks[Number(row.dataset.onlineIndex)];
-        playOnlineTrack(track, tracks);
+        const index = Number(button.dataset.trackIndex);
+        playOnlineTrack(tracks[index], tracks);
       });
     });
 }
 
+// Load songs when Search opens
 async function loadOnlineSongs() {
   const container = document.getElementById("searchResults");
 
   container.innerHTML =
-    '<p class="empty">Loading music from SONORA...</p>';
+    '<p class="empty">Discovering music...</p>';
 
   try {
     onlineSongs = await getTracks(
@@ -122,17 +120,17 @@ async function loadOnlineSongs() {
     renderOnlineTracks(onlineSongs, container);
 
   } catch (error) {
+    console.error(error);
+
     container.innerHTML = `
-      <p class="empty">
-        Unable to load online music.
-        Please check your internet connection and try again.
-      </p>
+      <p class="empty">Unable to load music.</p>
       <button class="primary-button"
         onclick="loadOnlineSongs()">Try again</button>
     `;
   }
 }
 
+// Search online catalogue
 async function searchSongs() {
   clearTimeout(searchTimer);
 
@@ -140,51 +138,63 @@ async function searchSongs() {
     .getElementById("searchInput")
     .value.trim();
 
+  const container = document.getElementById("searchResults");
+
   if (!query) {
-    renderOnlineTracks(
-      onlineSongs,
-      document.getElementById("searchResults")
-    );
+    if (onlineSongs.length) {
+      renderOnlineTracks(onlineSongs, container);
+    } else {
+      loadOnlineSongs();
+    }
     return;
   }
 
-  const container = document.getElementById("searchResults");
-
-  container.innerHTML =
-    '<p class="empty">Searching music...</p>';
-
   searchTimer = setTimeout(async () => {
-    try {
-      const tracks = await getTracks(
-        `${API}/music/tracks/search?query=${
-          encodeURIComponent(query)
-        }&limit=30&order=plays`
-      );
+    container.innerHTML =
+      '<p class="empty">Searching music...</p>';
 
-      renderOnlineTracks(tracks, container);
+    try {
+      const url =
+        `${API}/music/tracks/search?query=${encodeURIComponent(query)}&limit=30`;
+
+      const results = await getTracks(url);
+
+      onlineSongs = results;
+
+      renderOnlineTracks(results, container);
 
     } catch (error) {
-      container.innerHTML =
-        '<p class="empty">Search failed. Please try again.</p>';
+      console.error("Search error:", error);
+
+      container.innerHTML = `
+        <p class="empty">
+          Search could not connect. Please try again.
+        </p>
+        <button class="primary-button"
+          onclick="searchSongs()">Retry</button>
+      `;
     }
-  }, 400);
+  }, 450);
 }
 
+// Play online music
 function playOnlineTrack(track, queue) {
-  const url = track.files?.mp3;
+  if (!track) return;
 
-  if (!url) {
-    alert("Audio is not available for this track.");
+  const audioUrl = track.files?.mp3;
+
+  if (!audioUrl) {
+    alert("Audio is unavailable for this song.");
     return;
   }
 
   currentQueue = queue;
   currentSong = queue.findIndex(item => item.id === track.id);
 
-  audio.src = url;
+  audio.src = audioUrl;
 
   document.getElementById("trackTitle").textContent =
-    track.title || "Unknown track";
+    track.title || "Unknown song";
 
   document.getElementById("trackArtist").textContent =
     artistName(track);
@@ -200,30 +210,32 @@ function playOnlineTrack(track, queue) {
 
   showPage("player");
 
-  audio.play().catch(() => {
-    document.getElementById("playButton").textContent = "▶";
+  audio.play().catch(error => {
+    console.error(error);
   });
 }
 
-function nextSong() {
-  if (!currentQueue.length) return;
+// Navigation
+function showPage(page) {
+  document.querySelectorAll(".page").forEach(section => {
+    section.classList.remove("active");
+  });
 
-  const nextIndex = (currentSong + 1) % currentQueue.length;
+  document.getElementById(page).classList.add("active");
 
-  playOnlineTrack(currentQueue[nextIndex], currentQueue);
+  document.querySelectorAll(".nav-item").forEach(button => {
+    button.classList.toggle(
+      "active",
+      button.dataset.page === page
+    );
+  });
+
+  if (page === "search" && onlineSongs.length === 0) {
+    loadOnlineSongs();
+  }
 }
 
-function previousSong() {
-  if (!currentQueue.length) return;
-
-  const previousIndex =
-    (currentSong - 1 + currentQueue.length) %
-    currentQueue.length;
-
-  playOnlineTrack(currentQueue[previousIndex], currentQueue);
-}
-
-// Import lagu sendiri
+// Import local music
 function addMusic(files) {
   Array.from(files).forEach(file => {
     if (!file.type.startsWith("audio/")) return;
@@ -246,63 +258,85 @@ document.getElementById("musicFiles").addEventListener(
   }
 );
 
+// Display local library
 function renderSongs() {
-  const songHTML = songs.map((song, index) => `
+  const html = songs.map((song, index) => `
     <div class="song" onclick="playLocalSong(${index})">
       <div class="song-cover">♫</div>
       <div class="song-info">
         <strong>${escapeText(song.name)}</strong>
-        <p>${song.artist}</p>
+        <p>${escapeText(song.artist)}</p>
       </div>
       <span class="song-play">▶</span>
     </div>
   `).join("");
 
   document.getElementById("librarySongs").innerHTML =
-    songHTML || '<p class="empty">No music added yet.</p>';
+    html || '<p class="empty">No music added yet.</p>';
 
   document.getElementById("homeSongs").innerHTML =
-    songHTML || '<p class="empty">Your library is waiting for music.</p>';
+    html || '<p class="empty">Your library is waiting for music.</p>';
 
   document.getElementById("songCount").textContent =
     `${songs.length} songs`;
 }
 
+// Play local music
 function playLocalSong(index) {
-  if (!songs[index]) return;
+  const song = songs[index];
 
-  currentSong = index;
+  if (!song) return;
+
   currentQueue = [];
+  currentSong = index;
 
-  audio.src = songs[index].url;
+  audio.src = song.url;
 
   document.getElementById("trackTitle").textContent =
-    songs[index].name;
+    song.name;
 
   document.getElementById("trackArtist").textContent =
-    songs[index].artist;
+    song.artist;
 
   record.style.backgroundImage = "";
+
   showPage("player");
   audio.play();
 }
 
+// Player controls
 function togglePlay() {
   if (!audio.src) {
     showPage("search");
     return;
   }
 
-  if (audio.paused) audio.play();
-  else audio.pause();
+  if (audio.paused) {
+    audio.play();
+  } else {
+    audio.pause();
+  }
 }
 
-function escapeText(value) {
-  const element = document.createElement("span");
-  element.textContent = String(value);
-  return element.innerHTML;
+function nextSong() {
+  if (!currentQueue.length) return;
+
+  const index = (currentSong + 1) % currentQueue.length;
+
+  playOnlineTrack(currentQueue[index], currentQueue);
 }
 
+function previousSong() {
+  if (!currentQueue.length) return;
+
+  const index =
+    (currentSong - 1 + currentQueue.length) %
+    currentQueue.length;
+
+  playOnlineTrack(currentQueue[index], currentQueue);
+}
+
+// Vinyl animation
 audio.addEventListener("play", () => {
   record.classList.add("spinning");
   document.getElementById("playButton").textContent = "Ⅱ";
@@ -317,11 +351,13 @@ audio.addEventListener("ended", () => {
   if (currentQueue.length) nextSong();
 });
 
+// Progress bar
 audio.addEventListener("timeupdate", () => {
   const progress = document.getElementById("progress");
 
   if (audio.duration && Number.isFinite(audio.duration)) {
-    progress.value = audio.currentTime / audio.duration * 100;
+    progress.value =
+      audio.currentTime / audio.duration * 100;
   }
 
   document.getElementById("currentTime").textContent =
@@ -349,11 +385,13 @@ function formatTime(seconds) {
   }`;
 }
 
+// Mood selection
 function setMood(mood) {
   document.getElementById("moodMessage").textContent =
     `${mood} mood selected.`;
 }
 
+// AI demo
 function askAI() {
   const question = document
     .getElementById("aiInput")
